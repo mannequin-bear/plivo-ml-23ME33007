@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Speedrun Summary</title>
+    <style>
+        body { font-family: sans-serif; line-height: 1.6; max-width: 800px; margin: 20px auto; padding: 0 15px; }
+        h1, h2 { color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .notes { background-color: #eef; padding: 15px; border-left: 5px solid #aac; }
+        .params { background-color: #eee; padding: 15px; border-radius: 5px; }
+        .params ul { list-style-type: none; padding: 0; }
+        .params li { margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <h1>LLM Speedrun Summary</h1>
+
+    <h2>Final Configuration & Rationale</h2>
+    <div class="params">
+        <ul>
+            <li><strong>Final BPB Score:</strong> 2.0893</li>
+            <li><strong>Architecture:</strong> 4-layer, 4-head, 160-embedding-dim GPT with SwiGLU activation.</li>
+            <li><strong>Parameters:</strong> ~1.55M</li>
+            <li><strong>Tokenizer:</strong> CodePointTokenizer (Vocab: 913)</li>
+            <li><strong>Optimizer:</strong> Adam</li>
+            <li><strong>Learning Rate:</strong> Max 2e-3, Cosine Decay, 80-step warmup.</li>
+            <li><strong>Training:</strong> 2000 steps, sequence-length curriculum (32->128 over 400 steps).</li>
+        </ul>
+    </div>
+    <div class="notes">
+        <p>Our final model achieves its performance through a combination of an efficient tokenizer, a modern architectural tweak, and an aggressive training strategy. We use a <code>CodePointTokenizer</code> which is far more effective for the mixed English-Hindi corpus than the byte-level baseline. The core architectural improvement is the replacement of the standard GELU activation with a <code>SwiGLU</code> (Gated Linear Unit) in the feed-forward network of each transformer block. This more expressive activation function allows the model to learn more complex patterns within the same parameter budget.</p>
+        <p>This improved architecture is robust enough to handle a very high learning rate (<code>2e-3</code>) with a cosine decay schedule. To maximize learning within the 2000-step limit, we employ a sequence-length curriculum, starting with short sequences and ramping to the full context length. This allows the model to learn local patterns quickly before focusing on long-range dependencies. The combination of SwiGLU and an aggressive, curriculum-based training schedule is the key to its success.</p>
+    </div>
+
+    <h2>Experimental Journey Summary</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Run #</th>
+                <th>Hypothesis</th>
+                <th>BPB Score</th>
+                <th>Conclusion</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>1</td>
+                <td>Baseline</td>
+                <td>2.3718</td>
+                <td>Established a mediocre baseline to beat.</td>
+            </tr>
+            <tr>
+                <td>4.1</td>
+                <td>Aggressive LR with Codepoint Tokenizer</td>
+                <td><strong>2.1617</strong></td>
+                <td><strong>Breakthrough #1:</strong> A better tokenizer combined with a high learning rate is highly effective.</td>
+            </tr>
+            <tr>
+                <td>5</td>
+                <td>BPE Tokenizer</td>
+                <td>N/A</td>
+                <td>Abandoned due to slow training time in pure Python.</td>
+            </tr>
+            <tr>
+                <td>6.x</td>
+                <td>Stabilizers (AdamW, Clipping)</td>
+                <td>~2.25-2.44</td>
+                <td>Failed. The stabilizers, especially weight decay, were too restrictive for the high LR. Reverted.</td>
+            </tr>
+            <tr>
+                <td>7</td>
+                <td>Wider Model (n_embd=192)</td>
+                <td>2.1875</td>
+                <td>Failed. Wider model performed worse than the narrower baseline.</td>
+            </tr>
+            <tr>
+                <td>8.x</td>
+                <td>Sequence-Length Curriculum</td>
+                <td>~2.17-2.18</td>
+                <td>Provided consistent but marginal gains. Kept the technique.</td>
+            </tr>
+             <tr>
+                <td>9.1</td>
+                <td>Deeper Model (n_layer=5)</td>
+                <td>2.1887</td>
+                <td>Failed. Deeper model was not better within the training budget.</td>
+            </tr>
+            <tr>
+                <td>10</td>
+                <td>SwiGLU Activation</td>
+                <td><strong>2.1016</strong></td>
+                <td><strong>Breakthrough #2:</strong> A modern activation function provides a massive performance boost.</td>
+            </tr>
+            <tr>
+                <td>11</td>
+                <td>Aggressive LR with SwiGLU</td>
+                <td><strong>2.0893</strong></td>
+                <td><strong>Final Model:</strong> Confirmed the new architecture thrives on an even higher learning rate.</td>
+            </tr>
+        </tbody>
+    </table>
+
+</body>
+</html>
